@@ -66,6 +66,17 @@ h2{font:700 24px "Barlow Condensed",sans-serif;margin:22px 0 8px}
 .pcard input.pn:hover,.pcard input.pn:focus{border-color:var(--line)}
 .pclock{font:700 56px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;margin:6px 0 2px}
 .pcard .lap{font-size:14px}
+.lap.worst{color:var(--red);font-weight:600}
+.pcur{color:var(--mute);font-variant-numeric:tabular-nums}
+.pin{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.pin div{border:1.5px solid currentColor;border-radius:8px;padding:4px 10px}
+.pin .best{color:var(--blue)}.pin .worst{color:var(--red)}
+.laps{max-height:168px;overflow-y:auto;margin-top:6px}
+.laps .lap{padding-right:8px}
+.laps::-webkit-scrollbar{width:8px}
+.laps::-webkit-scrollbar-track{background:var(--ice);border-radius:4px}
+.laps::-webkit-scrollbar-thumb{background:var(--mute);border-radius:4px}
+@supports not selector(::-webkit-scrollbar){.laps{scrollbar-width:thin;scrollbar-color:var(--mute) var(--ice)}}
 @media (max-width:380px){.clock{font-size:72px}.num{font-size:40px}}
 </style>
 </head>
@@ -99,6 +110,7 @@ if(!S.sw||!Array.isArray(S.sw.names))S.sw=JSON.parse(JSON.stringify(defaults.sw)
 S.sw.n=Math.min(SWMAX,Math.max(1,parseInt(S.sw.n)||2));
 const W=Array.from({length:SWMAX},()=>({run:false,t0:0,base:0,marks:[]}));
 const swEl=p=>p.base+(p.run?performance.now()-p.t0:0);
+const swCur=p=>swEl(p)-(p.marks[p.marks.length-1]||0);
 const swOn=()=>W.slice(0,S.sw.n).some(p=>p.run);
 const val=(id,k)=>((S.log[k||dk()]||{})[id])||0;
 function setVal(id,v){const k=dk();S.log[k]=S.log[k]||{};S.log[k][id]=Math.max(0,Math.floor(v));save()}
@@ -150,11 +162,14 @@ function viewSw(){
   <div class="bigbtns"><button class="pri" data-a="swall">Start all</button><button data-a="swstopall">Stop all</button><button data-a="swresetall">Reset all</button></div>`;
   for(let i=0;i<n;i++){
     const p=W[i],e=swEl(p),idle=!p.run&&e===0;
-    const sp=p.marks.map((m,j)=>m-(j?p.marks[j-1]:0)),best=sp.length>1?Math.min(...sp):-1;
+    const sp=p.marks.map((m,j)=>m-(j?p.marks[j-1]:0)),many=sp.length>1,best=many?Math.min(...sp):-1,worst=many?Math.max(...sp):-1;
+    const tag=s=>s===best?'best':s===worst?'worst':'';
+    const pin=(k,label,s)=>`<div class="${k}">${label} ${many?fmtMs(s)+' · lap '+(sp.indexOf(s)+1):'–'}</div>`;
+    const laps=sp.length?`<div class="pin">${pin('best','Best',best)}${pin('worst','Worst',worst)}</div><div class="laps" data-i="${i}" tabindex="0" aria-label="Laps of person ${i+1}">`+
+      sp.map((s,j)=>({s,j})).reverse().map(o=>`<div class="lap ${tag(o.s)}"><span>Lap ${o.j+1}${tag(o.s)?' · '+tag(o.s):''}</span><span>${fmtMs(o.s)}</span><span>${fmtMs(p.marks[o.j])}</span></div>`).join('')+`</div>`:'';
     const btn=p.run?`<button class="pri" data-a="swtg" data-i="${i}">Stop</button><button data-a="swlap" data-i="${i}">Lap</button>`:`<button class="pri" data-a="swtg" data-i="${i}">${idle?'Start':'Resume'}</button><button data-a="swreset" data-i="${i}"${idle?' disabled':''}>Reset</button>`;
     h+=`<section class="pcard${p.run?' on':''}"><input class="pn" type="text" maxlength="20" value="${esc(S.sw.names[i])}" aria-label="Name of person ${i+1}" onchange="S.sw.names[${i}]=this.value.trim()||'Skater ${i+1}';save()">
-    <div class="pclock" id="sw-${i}">${fmtMs(e)}</div><div class="ctl">${btn}</div>`+
-    sp.map((s,j)=>({s,j})).reverse().slice(0,5).map(o=>`<div class="lap${o.s===best?' best':''}"><span>Lap ${o.j+1}${o.s===best?' · best':''}</span><span>${fmtMs(o.s)}</span><span>${fmtMs(p.marks[o.j])}</span></div>`).join('')+`</section>`;
+    <div class="pclock" id="sw-${i}">${fmtMs(e)}</div><div class="pcur">Current lap <span id="sw-cur-${i}">${fmtMs(swCur(p))}</span></div><div class="ctl">${btn}</div>${laps}</section>`;
   }
   return h;
 }
@@ -174,7 +189,11 @@ function viewProgress(){
 function render(){
   document.getElementById('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
   document.getElementById('nav').innerHTML=[['today','Today'],['laps','Laps'],['sw','Stopwatch'],['prog','Progress']].map(t=>`<button class="${tab===t[0]?'on':''}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('');
-  document.getElementById('main').innerHTML=tab==='today'?viewToday():tab==='laps'?viewLaps():tab==='sw'?viewSw():viewProgress();
+  const main=document.getElementById('main');
+  const scrolled=[...main.querySelectorAll('.laps')].map(l=>({i:l.dataset.i,top:l.scrollTop,h:l.scrollHeight}));
+  main.innerHTML=tab==='today'?viewToday():tab==='laps'?viewLaps():tab==='sw'?viewSw():viewProgress();
+  // Keep the same old laps in view. A list at the top stays at the top, so it shows the newest lap.
+  scrolled.forEach(o=>{const l=main.querySelector(`.laps[data-i="${o.i}"]`);if(l&&o.top)l.scrollTop=o.top+l.scrollHeight-o.h});
 }
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]');if(!b)return;
@@ -204,7 +223,7 @@ setInterval(()=>{
     const el=document.getElementById('v-'+run.id);if(el)el.textContent=fmtS(v);
     const r=document.getElementById('r-'+run.id);if(r&&e)r.classList.toggle('done',v>=e.target);
   }else if(run){setVal(run.id,cur(run.id))}
-  if(tab==='sw')for(let i=0;i<S.sw.n;i++){if(W[i].run){const c=document.getElementById('sw-'+i);if(c)c.textContent=fmtMs(swEl(W[i]))}}
+  if(tab==='sw')for(let i=0;i<S.sw.n;i++){if(W[i].run){const c=document.getElementById('sw-'+i);if(c)c.textContent=fmtMs(swEl(W[i]));const l=document.getElementById('sw-cur-'+i);if(l)l.textContent=fmtMs(swCur(W[i]))}}
   if(L.run&&tab==='laps'){
     const c=document.getElementById('clock');if(c)c.textContent=fmtMs(elapsed());
     const n=L.marks.length,l=document.getElementById('curlap');if(l)l.textContent='Current lap '+fmtMs(elapsed()-(n?L.marks[n-1]:0));

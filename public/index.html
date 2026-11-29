@@ -60,23 +60,59 @@ h2{font:700 24px "Barlow Condensed",sans-serif;margin:22px 0 8px}
 .bar.full{background:var(--blue)}
 .col .h{height:72px;display:flex;align-items:flex-end}.col .h .bar{width:100%}
 .tot{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line)}
-.pcard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px}
+/* Stopwatch: one screen, no page scroll. Only the lap lists scroll. */
+html.sw{height:100vh;height:100dvh;overflow:hidden}
+.sw body{height:100%;min-height:0}
+.sw .wrap{height:100%;max-width:900px;display:flex;flex-direction:column;padding:0 8px 8px}
+.sw header{padding:6px 0 4px}.sw h1{font-size:26px}.sw .date{font-size:13px}
+.sw nav{margin:6px 0}.sw nav button{min-height:36px;padding:0 6px}
+.sw main{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+.swbar{display:flex;gap:6px}
+.swbar select,.swbar button{min-height:40px}
+.swbar button{flex:1;padding:0 4px;white-space:nowrap}
+button:disabled{opacity:.45;cursor:default}
+.swgrid{flex:1;min-height:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr)}
+.swgrid.n3,.swgrid.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.swgrid.n3 .pcard:last-child{grid-column:1/-1}
+.pcard{container-type:inline-size;display:flex;flex-direction:column;gap:4px;min-height:0;overflow:hidden;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:4px 8px 6px}
 .pcard.on{border-left-color:var(--blue)}
-.pcard input.pn{width:100%;min-height:36px;font-weight:600;background:transparent;border-color:transparent;padding:0 4px}
+.pcard input.pn{width:100%;min-height:24px;font-size:14px;font-weight:600;background:transparent;border-color:transparent;padding:0 2px}
 .pcard input.pn:hover,.pcard input.pn:focus{border-color:var(--line)}
-.pclock{font:700 56px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;margin:6px 0 2px}
-.pcard .lap{font-size:14px}
-.lap.worst{color:var(--red);font-weight:600}
-.pcur{color:var(--mute);font-variant-numeric:tabular-nums}
-.pin{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
-.pin div{border:1.5px solid currentColor;border-radius:8px;padding:4px 10px}
+.ptime{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;column-gap:8px}
+.pclock{font:700 36px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.pcur{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.pcard .ctl{margin:0;gap:6px;flex-wrap:nowrap}
+.pcard .ctl button{min-height:40px;min-width:0;padding:0 4px}
+.pin{display:grid;grid-template-columns:minmax(0,1fr);column-gap:8px;font-size:12px;line-height:1.35;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pin .best{color:var(--blue)}.pin .worst{color:var(--red)}
-.laps{max-height:168px;overflow-y:auto;margin-top:6px}
-.laps .lap{padding-right:8px}
-.laps::-webkit-scrollbar{width:8px}
-.laps::-webkit-scrollbar-track{background:var(--ice);border-radius:4px}
-.laps::-webkit-scrollbar-thumb{background:var(--mute);border-radius:4px}
+@container (min-width:240px){.pin{grid-template-columns:1fr 1fr}}
+.laps{flex:1;min-height:0;overflow-y:auto}
+.pcard .lap{gap:4px;font-size:12px;line-height:1.35;padding:2px 6px 2px 0;white-space:nowrap}
+.pin i,.lap i{font-style:normal}
+/* Narrow cards: the color shows best and worst in the list. */
+@container (max-width:239px){.lap i{display:none}}
+.lap.worst{color:var(--red);font-weight:600}
+.laps::-webkit-scrollbar{width:6px}
+.laps::-webkit-scrollbar-track{background:var(--ice);border-radius:3px}
+.laps::-webkit-scrollbar-thumb{background:var(--mute);border-radius:3px}
 @supports not selector(::-webkit-scrollbar){.laps{scrollbar-width:thin;scrollbar-color:var(--mute) var(--ice)}}
+/* Small screens: make the fixed parts of each card smaller, so the lap list gets more room. */
+@media (max-height:600px){
+.pcard{gap:2px;padding-bottom:3px}
+.pclock{font-size:28px}
+.pcur{font-size:12px}
+.pcard .ctl button{min-height:34px}
+.pin{grid-template-columns:1fr 1fr;column-gap:4px;font-size:11px}
+.pin i{display:none}
+}
+/* Short screens (phone in landscape): one column for each person, no title row. */
+@media (orientation:landscape) and (max-height:500px){
+.sw header{display:none}
+.swgrid.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.swgrid.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.swgrid.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.swgrid.n3 .pcard:last-child{grid-column:auto}
+}
 @media (max-width:380px){.clock{font-size:72px}.num{font-size:40px}}
 </style>
 </head>
@@ -158,20 +194,63 @@ function viewLaps(){
 }
 function viewSw(){
   const n=S.sw.n;
-  let h=`<div class="len"><label for="swn">People</label><select id="swn" onchange="S.sw.n=+this.value;save();wake();render()">${[1,2,3,4].map(i=>`<option value="${i}"${i===n?' selected':''}>${i}</option>`).join('')}</select></div>
-  <div class="bigbtns"><button class="pri" data-a="swall">Start all</button><button data-a="swstopall">Stop all</button><button data-a="swresetall">Reset all</button></div>`;
+  let h=`<div class="swbar"><select id="swn" aria-label="Number of people" onchange="S.sw.n=+this.value;save();wake();render()">${[1,2,3,4].map(i=>`<option value="${i}"${i===n?' selected':''}>${i} ${i===1?'person':'people'}</option>`).join('')}</select><button class="pri" data-a="swall">Start all</button><button data-a="swstopall">Stop all</button><button data-a="swresetall">Reset all</button><button data-a="swshare"${W.slice(0,n).some(p=>p.run||swEl(p)>0)?'':' disabled'}>Share</button></div><div class="swgrid n${n}">`;
   for(let i=0;i<n;i++){
     const p=W[i],e=swEl(p),idle=!p.run&&e===0;
     const sp=p.marks.map((m,j)=>m-(j?p.marks[j-1]:0)),many=sp.length>1,best=many?Math.min(...sp):-1,worst=many?Math.max(...sp):-1;
     const tag=s=>s===best?'best':s===worst?'worst':'';
-    const pin=(k,label,s)=>`<div class="${k}">${label} ${many?fmtMs(s)+' · lap '+(sp.indexOf(s)+1):'–'}</div>`;
+    const pin=(k,label,s)=>`<div class="${k}">${label} ${many?fmtMs(s)+'<i> · lap '+(sp.indexOf(s)+1)+'</i>':'–'}</div>`;
     const laps=sp.length?`<div class="pin">${pin('best','Best',best)}${pin('worst','Worst',worst)}</div><div class="laps" data-i="${i}" tabindex="0" aria-label="Laps of person ${i+1}">`+
-      sp.map((s,j)=>({s,j})).reverse().map(o=>`<div class="lap ${tag(o.s)}"><span>Lap ${o.j+1}${tag(o.s)?' · '+tag(o.s):''}</span><span>${fmtMs(o.s)}</span><span>${fmtMs(p.marks[o.j])}</span></div>`).join('')+`</div>`:'';
+      sp.map((s,j)=>({s,j})).reverse().map(o=>`<div class="lap ${tag(o.s)}"><span>Lap ${o.j+1}${tag(o.s)?'<i> · '+tag(o.s)+'</i>':''}</span><span>${fmtMs(o.s)}</span><span>${fmtMs(p.marks[o.j])}</span></div>`).join('')+`</div>`:'';
     const btn=p.run?`<button class="pri" data-a="swtg" data-i="${i}">Stop</button><button data-a="swlap" data-i="${i}">Lap</button>`:`<button class="pri" data-a="swtg" data-i="${i}">${idle?'Start':'Resume'}</button><button data-a="swreset" data-i="${i}"${idle?' disabled':''}>Reset</button>`;
     h+=`<section class="pcard${p.run?' on':''}"><input class="pn" type="text" maxlength="20" value="${esc(S.sw.names[i])}" aria-label="Name of person ${i+1}" onchange="S.sw.names[${i}]=this.value.trim()||'Skater ${i+1}';save()">
-    <div class="pclock" id="sw-${i}">${fmtMs(e)}</div><div class="pcur">Current lap <span id="sw-cur-${i}">${fmtMs(swCur(p))}</span></div><div class="ctl">${btn}</div>${laps}</section>`;
+    <div class="ptime"><div class="pclock" id="sw-${i}">${fmtMs(e)}</div><div class="pcur">Current lap <span id="sw-cur-${i}">${fmtMs(swCur(p))}</span></div></div><div class="ctl">${btn}</div>${laps}</section>`;
   }
-  return h;
+  return h+'</div>';
+}
+// Share summary: one entry for each person who has a time. Lap details are not included.
+function swSummary(){
+  return W.slice(0,S.sw.n).map((p,i)=>{
+    const sp=p.marks.map((m,j)=>m-(j?p.marks[j-1]:0)),n=sp.length;
+    const lap=v=>n>1?{ms:v,lap:sp.indexOf(v)+1}:null;
+    return {name:S.sw.names[i],total:swEl(p),laps:n,avg:n?p.marks[n-1]/n:null,best:lap(Math.min(...sp)),worst:lap(Math.max(...sp))};
+  }).filter(o=>o.total>0);
+}
+// The image always uses light colors, so that it is easy to read in a chat.
+function swImage(list){
+  const WD=1080,TOP=190,CARD=300,GAP=28,c=document.createElement('canvas');
+  c.width=WD;c.height=TOP+list.length*(CARD+GAP)+70;
+  const g=c.getContext('2d');
+  const text=(s,x,y,size,color,o={})=>{g.font=`${o.w||700} ${size}px ${o.body?'Barlow':'"Barlow Condensed"'},system-ui,sans-serif`;g.fillStyle=color;g.textAlign=o.align||'left';g.fillText(s,x,y,o.max)};
+  const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+  box(0,0,WD,c.height,'#EAF1F5');
+  text('strideday',48,108,88,'#12233B');
+  text(new Date().toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}),WD-48,108,34,'#5B6B80',{body:true,w:500,align:'right'});
+  box(48,136,WD-96,6,'#D63B2F');
+  list.forEach((o,i)=>{
+    const y=TOP+i*(CARD+GAP);
+    box(48,y,WD-96,CARD,'#FFFFFF');box(48,y,12,CARD,'#1F4FBF');
+    text(o.name,96,y+92,52,'#12233B',{body:true,w:600,max:560});
+    text(fmtMs(o.total),WD-84,y+110,104,'#1F4FBF',{align:'right'});
+    [['Laps',o.laps,'#12233B'],['Average lap',o.avg===null?'–':fmtMs(o.avg),'#12233B'],
+     ['Best lap',o.best?fmtMs(o.best.ms):'–','#1F4FBF',o.best],['Worst lap',o.worst?fmtMs(o.worst.ms):'–','#D63B2F',o.worst]
+    ].forEach(([label,v,color,at],k)=>{
+      const x=96+k*232;
+      text(label,x,y+172,28,'#5B6B80',{body:true,w:500});
+      text(String(v),x,y+230,60,color);
+      if(at)text('Lap '+at.lap,x,y+270,26,'#5B6B80',{body:true,w:500});
+    });
+  });
+  return c;
+}
+// Keep this synchronous up to navigator.share: browsers only permit a share directly after a tap.
+function swShare(){
+  const list=swSummary();if(!list.length)return;
+  const bin=atob(swImage(list).toDataURL('image/png').split(',')[1]);
+  const file=new File([Uint8Array.from(bin,ch=>ch.charCodeAt(0))],`strideday-${dk()}.png`,{type:'image/png'});
+  const download=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
+  if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file]}).catch(e=>{if(e.name!=='AbortError')download()});
+  else download();
 }
 function viewProgress(){
   let streak=0,d=new Date();
@@ -189,6 +268,7 @@ function viewProgress(){
 function render(){
   document.getElementById('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
   document.getElementById('nav').innerHTML=[['today','Today'],['laps','Laps'],['sw','Stopwatch'],['prog','Progress']].map(t=>`<button class="${tab===t[0]?'on':''}" data-a="tab" data-t="${t[0]}">${t[1]}</button>`).join('');
+  document.documentElement.classList.toggle('sw',tab==='sw');
   const main=document.getElementById('main');
   const scrolled=[...main.querySelectorAll('.laps')].map(l=>({i:l.dataset.i,top:l.scrollTop,h:l.scrollHeight}));
   main.innerHTML=tab==='today'?viewToday():tab==='laps'?viewLaps():tab==='sw'?viewSw():viewProgress();
@@ -198,6 +278,7 @@ function render(){
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,id=b.dataset.id;
+  if(a==='swshare'){swShare();return}
   if(a==='tab')tab=b.dataset.t;
   else if(a==='adj')adj(id,+b.dataset.n);
   else if(a==='tg')toggle(id);

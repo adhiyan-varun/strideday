@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://strideday.adhiyan.in/sitemap.xml
